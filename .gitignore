@@ -14,3 +14,10 @@ SavedVariables/
 *.zip
 .DS_Store
 Thumbs.db
+
+# Generated offline data and API snapshots
+/catalog/
+/dist/
+/CraftVision/Data/*.lua
+!/CraftVision/Data/ForeverDB.lua
+/CraftVision/Data/*.txt

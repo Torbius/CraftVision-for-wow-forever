@@ -62,6 +62,7 @@ function P.Get(id) for _,p in ipairs(P.List(true)) do if p.id==id then return p 
 local smelt={[2657]=true,[2658]=true,[2659]=true,[3304]=true,[3307]=true,[3308]=true,[3569]=true,[10097]=true,[10098]=true,[14891]=true,[16153]=true,[22967]=true,[1213638]=true,[1249637]=true,[1306126]=true}
 local campIDs={[186]={1230161,1263071,1262975},[182]={1229705,1262980,1263070},[393]={1229517,1262985,1262982},[356]={1229745,1262998,1262990}}
 function P.HasCamp(id)
+ local p=F.Catalog and F.Catalog.Profession(id); for _,r in pairs(p and p.recipes or {}) do if r.campTier then return true end end
  local cache=F.db and F.db.recipes and F.db.recipes[tostring(id)]
  for _,r in ipairs(cache and cache.rows or {}) do if P.Operation(id,r)=="camp" then return true end end
  for _,spell in ipairs(campIDs[id] or {}) do if known(spell) then return true end end
@@ -70,6 +71,7 @@ end
 local function lower(s) return (strlower or string.lower)(s or "") end
 function P.Operation(id,r)
  if P.Kind(id)=="craft" then return "craft" end
+ if r.raw and r.raw.campTier then return "camp" end
  if id==186 then
   local cat,name=lower(r.category),lower(r.name)
   if smelt[r.id] or cat:find("smelt",1,true) or name:find("smelt",1,true) or cat:find("выплав",1,true) or cat:find("переплав",1,true) or name:find("выплав",1,true) or name:find("переплав",1,true) or (r.name or ""):find("Выплав",1,true) or (r.name or ""):find("Переплав",1,true) or (r.category or ""):find("Слитки",1,true) then return "smelt" end
@@ -81,6 +83,7 @@ function P.Operation(id,r)
  return id==186 and "other" or "camp"
 end
 function P.HasOther(id)
+ local p=F.Catalog and F.Catalog.Profession(id); for _,r in pairs(p and p.recipes or {}) do if P.Operation(id,{id=r.spellId,name=r.name,category=r.category and r.category.name,raw=r})=="other" then return true end end
  local cache=F.db and F.db.recipes and F.db.recipes[tostring(id)]
  for _,r in ipairs(cache and cache.rows or {}) do if P.Operation(id,r)=="other" then return true end end
  return false

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — catalog preview
+
+- Full offline ForeverDB profession catalog, including unlearned and unchecked recipes.
+- Separate character state, source filters, acquisition details, recipe-item auction prices and collection progress.
+- Localized recipe names; gathering zone and resource data.
+- Centralized authenticated fetch and reproducible offline build with all-record Lua checks.
+- Visible ForeverDB attribution and data licence notices.
+- Existing learned-only planner and protected craft controls remain separate from catalog entries.
+
 ## 0.5.6 — Public preview
 
 - Prepared public repository documentation and issue templates.

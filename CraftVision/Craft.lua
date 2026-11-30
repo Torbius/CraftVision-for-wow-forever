@@ -92,7 +92,7 @@ function C.RecordBlock(action)
     C.action=nil; C.requested=nil
 end
 function C.Count(r)
-    if C.closing or C.closePending or not r or not F.profID or C.Active()~=F.profID or not (ProfessionsFrame and ProfessionsFrame:IsShown()) then return nil,'Профессия не активна' end
+    if C.closing or C.closePending or not r or r.catalogOnly or F.browseUnlearned or not F.profID or C.Active()~=F.profID or not (ProfessionsFrame and ProfessionsFrame:IsShown()) then return nil,'Профессия не активна' end
     local T=C_TradeSkillUI
     local info=F.call(T.GetRecipeInfo,r.id)
     if not info or not info.learned or info.disabled then return nil,'Рецепт недоступен' end

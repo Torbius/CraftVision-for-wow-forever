@@ -10,7 +10,7 @@ CraftVision uses World of Warcraft's client API. World of Warcraft and Blizzard 
 
 ## Built-in data
 
-The public preview does not distribute the threshold dataset used in earlier local builds. Optional add-on integrations remain supported. No ForeverDB or Wowhead dataset is bundled.
+The public preview does not distribute the threshold dataset used in earlier local builds. Optional add-on integrations remain supported. The complete catalog build contains data from [ForeverDB.net](https://foreverdb.net/), under its stated data licences and attribution conditions. The source checkout contains an empty placeholder; the generator writes the data licence and provenance notices into the complete build. No Wowhead data is bundled.
 
 ## Technical references
 

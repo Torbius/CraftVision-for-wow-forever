@@ -112,9 +112,10 @@ function F.Bands(id,info,skill)
     local su=SkillUpForever and SkillUpForever.API
     local a=call(su and su.RecipeSkill,id)
     local o,y,g,grey,src
-    if type(a)=="table" and valid(a.orange) and valid(a.yellow) and valid(a.green) and valid(a.grey) then
+    if F.Catalog then o,y,g,grey,src=F.Catalog.Bands(id) end
+    if not src and type(a)=="table" and valid(a.orange) and valid(a.yellow) and valid(a.green) and valid(a.grey) then
         o,y,g,grey=a.orange,a.yellow,a.green,a.grey; src="SkillUp Forever"
-    else
+    elseif not src then
         local api=BestSkillUpAPI
         local r=call(api and api.FindRecipe,id)
         if type(r)=="table" and valid(r[5]) and valid(r[6]) and valid(r[7]) and valid(r[8]) then
@@ -258,6 +259,7 @@ function F.Scan()
     if not ids or #ids==0 then return false,"Нет загруженных рецептов" end
     local rows,by={},{}
     local categories={}
+    F.scanProfID=info.professionID
     for recipeOrder,id in ipairs(ids) do
         local ri=call(T.GetRecipeInfo,id)
         if ri and ri.learned and not ri.isDummyRecipe and not ri.isGatheringRecipe and not ri.isSalvageRecipe and not ri.isRecraft and not ri.disabled then
@@ -279,6 +281,7 @@ function F.Scan()
             rows[#rows+1]=r; by[id]=r
         end
     end
+    F.scanProfID=nil
     if #rows==0 then return false,"Нет изученных производственных рецептов" end
     local confirmed=call(T.GetBaseProfessionInfo)
     if call(T.IsDataSourceChanging) or not confirmed or confirmed.professionID~=info.professionID or confirmed.skillLevel~=info.skillLevel then return false,"Профессия изменилась при чтении" end
@@ -362,9 +365,10 @@ end
 function F.SaveRecipes()
     if not F.prof or not F.skill or not F.cap or #F.rows==0 then return end
     local key=tostring(F.profID or F.prof)
-    local rows=copyTree(F.rows)
-    for _,r in ipairs(rows) do
-        r.cost=nil; r.per=nil
+    local rows={}
+    for _,original in ipairs(F.rows) do
+        local r={}; for k,v in pairs(original) do if k~="raw" and k~="learnState" then r[k]=copyTree(v) end end; rows[#rows+1]=r
+        r.cost=nil; r.per=nil; r.raw=nil; r.learnState=nil
         for _,m in ipairs(r.mats) do m.price=nil; m.source=nil; m.age=nil; m.have=nil end
     end
     local at=GetServerTime and GetServerTime() or time()
