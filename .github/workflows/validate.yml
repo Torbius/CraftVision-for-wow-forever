@@ -1,4 +1,4 @@
-name: Validate and package CraftVision
+name: Validate CraftVision source
 
 on:
   push:
@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Lua and ZIP tools
+      - name: Install Lua
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 zip unzip
+          sudo apt-get install -y lua5.1
       - name: Check Lua syntax
         run: |
           set -euo pipefail
@@ -33,13 +33,5 @@ jobs:
               if line and not line.startswith('#'):
                   assert (root / line.replace(chr(92), '/')).is_file(), line
           PY
-      - name: Package addon
-        run: |
-          mkdir -p dist
-          zip -r dist/CraftVision.zip CraftVision
-          unzip -t dist/CraftVision.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CraftVision
-          path: dist/CraftVision.zip
-          if-no-files-found: error
+      - name: Check Python tools
+        run: python3 -m py_compile tools/*.py
