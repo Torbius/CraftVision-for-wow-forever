@@ -3,7 +3,7 @@
 ## Notes: Profession costs and skill-up planner for WoW Forever
 ## Notes-ruRU: Стоимость крафта и планирование прокачки профессий
 ## Author: Torbius
-## Version: 0.6.0
+## Version: 0.6.1
 ## IconTexture: Interface\Icons\Trade_BlackSmithing
 ## OptionalDeps: Auctionator, SkillUpForever, BestSkillUp
 ## SavedVariables: ForeverCraftAuctionDB

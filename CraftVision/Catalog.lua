@@ -13,11 +13,23 @@ local function recipeName(r) local n=F.call(C_Spell and C_Spell.GetSpellName,r.s
 local categories={Blacksmithing='Кузнечное дело',Alchemy='Алхимия',Enchanting='Наложение чар',Engineering='Инженерное дело',Leatherworking='Кожевничество',Tailoring='Портняжное дело',Mining='Горное дело',Herbalism='Травничество',Skinning='Снятие шкур',Fishing='Рыбная ловля',Cooking='Кулинария',['First Aid']='Первая помощь',Camping='Лагерь',['Smelted Bars']='Переплавка', ['Mail Chestguards']='Кольчужные нагрудники', ['Inert Enchanting Rods']='Заготовки жезлов'}
 local extraCategories={["Agility Food"]="Еда на ловкость",["Ammo Pouches"]="Подсумки",["Ammunition"]="Боеприпасы",["Amulet Enchants"]="Чары для амулетов",["Armor Food"]="Еда на броню",["Armor Kits"]="Накладки на броню",["Attack Power Food"]="Еда на силу атаки",["Bags"]="Сумки",["Bandages"]="Бинты",["Belts"]="Пояса",["Boots Enchants"]="Чары для обуви",["Bracer Enchants"]="Чары для наручей",["Bracers"]="Наручи",["Chest Enchants"]="Чары для нагрудников",["Cloak Enchants"]="Чары для плащей",["Cloaks"]="Плащи",["Cloth Headgear"]="Тканевые головные уборы",["Combat Prowess Food"]="Боевая еда",["Consumable Devices"]="Расходуемые устройства",["Curatives"]="Лечебные средства",["Curios"]="Диковинки",["Daggers"]="Кинжалы",["Delightful Drinks"]="Особые напитки",["Devices"]="Устройства",["Draughts"]="Напитки",["Dressed for the Occasion"]="Праздничная одежда",["Elixirs"]="Эликсиры",["Everyday Meals"]="Обычная еда",["Explosives"]="Взрывчатка",["Fireworks"]="Фейерверки",["Fisherman's Delights"]="Рыбные блюда",["Fist Weapons"]="Кистевое оружие",["Flasks"]="Настои",["Gadgets"]="Приспособления",["Glove Enchants"]="Чары для перчаток",["Gloves"]="Перчатки",["Greater Transmutations"]="Великие трансмутации",["Healing Potions"]="Лечебные зелья",["Hoods"]="Капюшоны",["Intellect Food"]="Еда на интеллект",["Leather Belts"]="Кожаные пояса",["Leather Boots"]="Кожаная обувь",["Leather Bracers"]="Кожаные наручи",["Leather Chestguards"]="Кожаные нагрудники",["Leather Gauntlets"]="Кожаные перчатки",["Leather Headgear"]="Кожаные головные уборы",["Leather Helmets"]="Кожаные шлемы",["Leather Legguards"]="Кожаные поножи",["Leather Pauldrons"]="Кожаные наплечники",["Leggings"]="Поножи",["Lesser Transmutations"]="Малые трансмутации",["Mail Belts"]="Кольчужные пояса",["Mail Boots"]="Кольчужная обувь",["Mail Bracers"]="Кольчужные наручи",["Mail Gauntlets"]="Кольчужные перчатки",["Mail Headgear"]="Кольчужные головные уборы",["Mail Helmets"]="Кольчужные шлемы",["Mail Legguards"]="Кольчужные поножи",["Mail Pauldrons"]="Кольчужные наплечники",["Miscellaneous"]="Разное",["Miscellaneous Cuisines"]="Прочие блюда",["Off-Hand Enchants"]="Чары для левой руки",["Off-Hands"]="Предметы в левую руку",["One-Handed Axes"]="Одноручные топоры",["One-Handed Maces"]="Одноручное дробящее",["One-Handed Swords"]="Одноручные мечи",["Parts"]="Детали",["Pets and Guardians"]="Питомцы и стражи",["Plate Belts"]="Латные пояса",["Plate Boots"]="Латная обувь",["Plate Bracers"]="Латные наручи",["Plate Chestguards"]="Латные нагрудники",["Plate Gauntlets"]="Латные перчатки",["Plate Headgear"]="Латные головные уборы",["Plate Helmets"]="Латные шлемы",["Plate Legguards"]="Латные поножи",["Plate Pauldrons"]="Латные наплечники",["Polearms"]="Древковое оружие",["Potions"]="Зелья",["Quivers"]="Колчаны",["Ranged Weapons"]="Оружие дальнего боя",["Reagents"]="Реагенты",["Recovery Potions"]="Зелья восстановления",["Relics"]="Реликвии",["Robes and Vests"]="Одеяния и жилеты",["Runed Enchanting Rods"]="Рунические жезлы",["SEASON OF DISCOVERY"]="Сезон открытий",["Scopes"]="Прицелы",["Shield Enchants"]="Чары для щитов",["Shields"]="Щиты",["Shirts"]="Рубашки",["Shoes"]="Обувь",["Soothing Drinks"]="Успокаивающие напитки",["Spaulders"]="Наплечники",["Specialty Bags"]="Специальные сумки",["Spell Damage Food"]="Еда на урон заклинаний",["Stamina Food"]="Еда на выносливость",["Staves"]="Посохи",["Strength Food"]="Еда на силу",["Thrown"]="Метательное оружие",["Two-Handed Axes"]="Двуручные топоры",["Two-Handed Maces"]="Двуручное дробящее",["Two-Handed Swords"]="Двуручные мечи",["Two-Handed Weapon Enchants"]="Чары для двуручного оружия",["Wands"]="Жезлы",["Weapon Enchants"]="Чары для оружия",["Weapon Oils"]="Масла для оружия",["Weapon Stones"]="Точила",["Winter Veil Treats"]="Угощения Зимнего Покрова",["Wizard Oils"]="Волшебные масла"}
 for k,v in pairs(extraCategories) do categories[k]=v end
+-- Use one canonical taxonomy for both live and offline recipes.
+local function family(name)
+    if not name then return nil end
+    if name:match('^One%-Handed') or name:match('^Two%-Handed') or name=='Daggers' or name=='Fist Weapons' or name=='Polearms' or name=='Staves' or name=='Thrown' or name=='Ranged Weapons' then return 'weapon','Оружие',10 end
+    if name:match('^Mail ') or name:match('^Plate ') or name:match('^Leather ') or name:match('^Cloth ') or name=='Shields' then return 'armor','Доспехи',20 end
+    if name=='Reagents' or name=='Parts' or name=='Inert Enchanting Rods' then return 'materials','Материалы',30 end
+    return nil
+end
 local function categoryPath(cat)
-    local p,seen={},{}
+    local p,seen={},{}; local originalName=type(cat)=="table" and cat.name
     while type(cat)=='table' and cat.id and not seen[cat.id] and #p<16 do
         seen[cat.id]=true; table.insert(p,1,{id=cat.id,name=categories[cat.name] or text(cat.name) or ('#'..cat.id),order=cat.order}); cat=cat.parent
     end
+    -- The profession itself is already shown in the window title.
+    if #p>1 then table.remove(p,1) end
+    local key,name,order=family(originalName)
+    if key then table.insert(p,1,{id='cv:'..key,name=name,order=order}) end
     return p
 end
 local marketMemo
@@ -44,30 +56,69 @@ local function fromRaw(raw,skill,cap,status)
     r.cost=F.Cost(mats,complete,1,false)
     -- Hypothetical skill colours are display-only; catalog records never enter planner/craft.
     if r.full and r.d~=nil and cap>0 then r.p=F.Chance(r,skill,cap,false); r.approx=true end
-    if r.cost and r.p and r.p>0 then r.per=r.cost/r.p end
+    if r.cost and r.p and r.p>0 and cap>skill then r.per=r.cost/r.p end
     return r
 end
+local function spellKnown(id)
+    return F.call(IsPlayerSpell,id)==true or F.call(IsSpellKnown,id)==true or F.call(C_SpellBook and C_SpellBook.IsSpellKnown,id)==true
+end
 function C.Rebuild()
-    local p=professions[F.profID]; local rows,by={},{}; local liveCategories={}; local skill,cap=F.skill or 0,F.cap or 0
+    local p=professions[F.profID]; local rows,by={},{}; local skill,cap=F.skill or 0,F.cap or 0
     local snapshot=F.db and F.db.recipes and F.db.recipes[tostring(F.profID)]
-    local known=not F.browseUnlearned and type(snapshot)=='table' and type(snapshot.rows)=='table'
+    local verified=not F.browseUnlearned and type(snapshot)=='table' and type(snapshot.states)=='table' and snapshot.states or {}
+    local active=not F.browseUnlearned and F.Craft and F.Craft.Active()==F.profID and F.profID~=nil and ProfessionsFrame and ProfessionsFrame:IsShown()
+    local T=C_TradeSkillUI or {}
     if not F.browseUnlearned then
-        for _,r in ipairs(F.rows) do for _,c in ipairs(r.categoryPath or {}) do liveCategories[c.id]=c.name end; r.learnState='learned'; r.raw=C.Raw(F.profID,r.id); rows[#rows+1]=r; by[r.id]=r end
+        for _,r in ipairs(F.rows) do
+            r.learnState='learned'; r.raw=C.Raw(F.profID,r.id)
+            -- Keep native data for crafting, but use the same category tree as the catalog.
+            r.catalogPath=r.raw and categoryPath(r.raw.category) or nil
+            rows[#rows+1]=r; by[r.id]=r
+        end
     end
     marketMemo={}
     for id,raw in pairs(p and p.recipes or {}) do
-        if not by[id] then local r=fromRaw(raw,skill,cap,raw.speculation and 'unchecked' or F.browseUnlearned and 'unlearned' or known and 'unlearned' or 'unchecked'); for _,c in ipairs(r.categoryPath or {}) do c.name=liveCategories[c.id] or c.name end; rows[#rows+1]=r; by[id]=r end
+        if not by[id] then
+            local status='unchecked'
+            local ri=active and F.call(T.GetRecipeInfo,id)
+            if F.browseUnlearned then status='unlearned'
+            elseif type(ri)=='table' and ri.learned==true then status='learned'
+            elseif type(ri)=='table' and ri.learned==false then status=raw.speculation and 'unchecked' or 'unlearned'
+            elseif verified[id]==true or spellKnown(id) then status='learned'
+            elseif not raw.speculation and verified[id]==false then status='unlearned' end
+            local r=fromRaw(raw,skill,cap,status)
+            r.catalogPath=r.categoryPath
+            rows[#rows+1]=r; by[id]=r
+        end
     end
     marketMemo=nil
     C.rows,C.byID=rows,by; C.id=F.profID
+end
+-- Unknown is not the same as unlearned; neither can enter the live craft list.
+function C.Required(r)
+    local raw=r.raw; local src=raw and raw.learnedFrom and raw.learnedFrom.sources
+    return src and tonumber(src.learnAtSkill) or r.o
+end
+function C.Visible(r,showUnknown)
+    return r.learnState=='learned' or showUnknown==true
+end
+function C.Stats(rows)
+    local a={learned=0,unlearned=0,unchecked=0,total=0}
+    for _,r in ipairs(rows or {}) do a.total=a.total+1; local k=r.learnState or 'unchecked'; a[k]=(a[k] or 0)+1 end
+    return a
 end
 function C.Rows() return C.id==F.profID and C.rows or F.rows end
 function C.Get(id) return C.id==F.profID and C.byID and C.byID[id] or F.byID[id] end
 function C.Count(id)
     local p=professions[id]; if not p then return nil end
     local total=0; for _ in pairs(p.recipes or {}) do total=total+1 end
+    if C.id==id and C.rows then
+        local n=0; for _,r in ipairs(C.rows) do if r.learnState=='learned' and p.recipes[r.id] then n=n+1 end end
+        if n>0 or F.db and F.db.recipes and F.db.recipes[tostring(id)] then return n,total end
+    end
     local cache=F.db and F.db.recipes and F.db.recipes[tostring(id)]; if not cache then return nil,total end
-    local n=0; for _,r in ipairs(cache.rows or {}) do if p.recipes[r.id] then n=n+1 end end
+    local n,seen=0,{}; for _,r in ipairs(cache.rows or {}) do if p.recipes[r.id] and not seen[r.id] then n=n+1; seen[r.id]=true end end
+    for spell,learned in pairs(cache.states or {}) do if learned and p.recipes[spell] and not seen[spell] then n=n+1; seen[spell]=true end end
     return n,total
 end
 function C.State(r) if not r then return '' end; return r.learnState=='learned' and 'Изучен' or r.learnState=='unchecked' and 'Не проверен' or 'Не изучен' end
@@ -116,7 +167,7 @@ end
 function C.SourceLines(r)
     local out={}; if not r or not r.raw then return {'Источник получения не найден в локальной базе.'} end
     local raw=r.raw; local l,s=sourceBuckets(r); local function add(v) out[#out+1]=v end
-    add(C.State(r)); if r.learnState~='unchecked' and not F.browseUnlearned and not (F.UI and F.UI.live) then add('Состояние по последнему сохранённому снимку профессии.') end
+    add(C.State(r)); if r.learnState~='unchecked' and not F.browseUnlearned and not (F.UI and F.UI.live) then add('Состояние по данным персонажа; для сверки открой профессию.') elseif r.learnState=='unchecked' then add('Сверь профессию, чтобы определить состояние изучения.') end
     if valid(s.learnAtSkill) then add('Требуемый навык: '..s.learnAtSkill) elseif valid(raw.skill and raw.skill.orange) then add('Начальный порог: '..raw.skill.orange) end
     if valid(raw.requiredLevel) then add('Требуемый уровень: '..raw.requiredLevel) end
     if l.automatic then add('Изучается автоматически') end

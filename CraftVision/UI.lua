@@ -160,18 +160,32 @@ local function getRows()
     local result={}
     local lower=strlower or string.lower; local q=lower(UI.search:GetText())
     local all=catalogRows(); local split=F.CategorySlots(all); UI.categorySplit=split
+    if not UI.collapsed._initialized then
+        local leaves={}
+        for _,r in ipairs(all) do
+            local key=""; for _,cat in ipairs(F.RecipeCategoryPath(r,split)) do key=key.."/"..tostring(cat.id) end
+            if key~="" then leaves[key]=leaves[key] or false; if r.learnState=="learned" then leaves[key]=true end end
+        end
+        for key,learned in pairs(leaves) do if not learned then UI.collapsed[key]=true end end
+        UI.collapsed._initialized=true
+    end
     for _,r in ipairs(all) do
         local matches=q=="" or lower(r.name):find(q,1,true)
         if not matches then
             for _,cat in ipairs(F.RecipeCategoryPath(r,split)) do if lower(cat.name):find(q,1,true) then matches=true; break end end
         end
-        local state=UI.learnFilter or 1
-        local stateOK=state==1 or state==2 and r.learnState=='learned' or state==3 and r.learnState=='unlearned' or state==4 and r.learnState=='unchecked' or state==5 and r.learnState=='learned' and r.p and r.p>0
+        local stateOK=F.Catalog.Visible(r,F.db.showUnlearned or F.browseUnlearned)
         local source=({'all','trainer','vendor','drop','quest','auction','automatic'})[UI.sourceFilter or 1]
         if stateOK and matches and F.Catalog.HasSource(r,source) then result[#result+1]=r end
     end
     UI.matchCount=#result
     table.sort(result,function(a,b)
+        local al,bl=a.learnState=='learned',b.learnState=='learned'
+        if al~=bl then return al end
+        if not al and UI.sort==4 then
+            local ar,br=F.Catalog.Required(a) or math.huge,F.Catalog.Required(b) or math.huge
+            if ar~=br then return ar<br end
+        end
         local aa,bb
         if UI.sort==1 then aa,bb=a.per or math.huge,b.per or math.huge
         elseif UI.sort==2 then aa,bb=a.cost or math.huge,b.cost or math.huge
@@ -188,8 +202,7 @@ local function getRows()
         if aa==bb then return a.id<b.id end
         return aa<bb
     end)
-    if UI.grouped then return F.GroupRecipes(result,UI.collapsed,q~="",split) end
-    return result
+    return F.GroupRecipes(result,UI.collapsed,q~="",split)
 end
 local function freshnessText()
     local api=Auctionator and Auctionator.API and Auctionator.API.v1
@@ -202,7 +215,7 @@ local function freshnessText()
         return prefix.."Обнови цены: "..t.stale.." старых / "..t.unknown.." без даты / "..t.missing.." без цены",true
     end
     if own and GetServerTime()-own.at>=F.db.ageLimit*86400 then return prefix.."Обнови аукцион",true end
-    if #F.rows==0 then return prefix.."Открой профессию",not own end
+    if #F.rows==0 then return prefix.."Каталог без снимка персонажа",not own end
     if t.auction==0 then return prefix.."Нет аукционных цен в расчёте",false end
     return prefix..t.fresh.." реаг. с актуальными ценами",false
 end
@@ -217,13 +230,13 @@ function UI.UpdateFreshness(notify)
     if UI.mapBadge then UI.mapBadge:SetShown(warn) end
     local now=GetTime and GetTime() or 0
     if notify and warn and #F.rows>0 and (not UI.lastWarning or now-UI.lastWarning>=1800) then
-        UI.lastWarning=now; F.Print(msg..". Открой аукцион и нажми CV: скан аукциона.")
+        UI.lastWarning=now; F.Print(msg..(msg:find("скан аукциона",1,true) and "" or ". Открой аукцион и нажми CV: скан аукциона."))
     end
     return msg,warn
 end
 local function selectBest(r)
     if not r then return end
-    UI.learnFilter=2; UI.sourceFilter=1; UI.search:SetText(""); if UI.grouped then F.ExpandRecipePath(r,UI.collapsed,F.CategorySlots(operationRows())) end; UI.offset=0; UI.selected=r.id; UI.mode="recipe"; UI.Render(true)
+    UI.sourceFilter=1; UI.search:SetText(""); if UI.grouped then F.ExpandRecipePath(r,UI.collapsed,F.CategorySlots(operationRows())) end; UI.offset=0; UI.selected=r.id; UI.mode="recipe"; UI.Render(true)
     for i,row in ipairs(UI.filtered or {}) do
         if row.id==r.id then UI.offset=math.floor((i-1)/#UI.rows)*#UI.rows; UI.Render(true); break end
     end
@@ -300,16 +313,27 @@ local function summaryOutput(r,n,totalCost)
 end
 function UI.UpdateCraftControls()
     if not UI.craftButton then return end
-    local visible=UI.screen=="recipes" and UI.mode=="recipe"
+    local page=UI.screen=="recipes"
+    local visible=page and UI.mode=="recipe"
     local r=selectedRecipe()
-    if F.browseUnlearned or (r and r.catalogOnly and UI.live) then
-        UI.craftButton:Hide(); UI.craftAll:Hide(); UI.craftInfo:SetShown(visible); UI.craftInfo:SetText(r and F.Catalog.State(r) or 'Профессия не изучена'); return
+    local state=page and not F.browseUnlearned and F.Craft.Controls(r and not r.catalogOnly and r or nil,UI.requestedID) or nil
+    if UI.syncButton then
+        UI.syncButton:SetShown(page and not F.browseUnlearned)
+        if state then
+            UI.syncButton.text:SetText(UI.requestedID and "Загрузка..." or state.active and "Обновить рецепты" or state.spell and "Сверить рецепты" or "Окно Blizzard")
+            if state.active and not UI.requestedID or (not state.spell and not UI.requestedID) then UI.syncButton:Enable() else UI.syncButton:Disable() end
+            UI.syncButton.text:SetTextColor(unpack((state.active or state.canOpen or not state.spell) and GOLD or DIM))
+        end
     end
-    local state=visible and F.Craft.Controls(r and not r.catalogOnly and r or nil,UI.requestedID) or nil
-    UI.craftButton:SetShown(visible and r~=nil and not r.catalogOnly)
-    UI.craftAll:SetShown(visible and (not r or not r.catalogOnly or not state or not state.active))
-    UI.craftInfo:SetShown(visible)
-    if not state then return end
+    UI.craftInfo:SetShown(visible and r~=nil)
+    if F.browseUnlearned or (r and r.catalogOnly) then
+        UI.craftButton:Hide(); UI.craftAll:Hide()
+        UI.craftInfo:SetText(r and (F.Catalog.State(r)..(r.learnState=='learned' and '. Сверь профессию для крафта.' or '. См. вкладку «Источники».')) or 'Профессия не изучена')
+        UI.craftInfo:SetTextColor(unpack(DIM)); return state
+    end
+    UI.craftButton:SetShown(visible and r~=nil)
+    UI.craftAll:SetShown(visible and r~=nil and state and state.active)
+    if not state or not visible then return state end
     local message=state.message
     if UI.openError and not state.active and not UI.requestedID then message=UI.openError end
     UI.craftInfo:SetText(message)
@@ -334,16 +358,16 @@ function UI.RenderDetails(reset)
     UI.bestPanel:SetShown(bestMode)
     local matHeight=renderReagents(nil,1)
     UI.detailScroll:SetShown(not bestMode)
-    UI.copyButton:SetShown(recipeMode or routeMode)
+    UI.copyButton:SetShown((recipeMode and r~=nil) or routeMode)
     UI.UpdateCraftControls()
-    UI.amount:SetShown(recipeMode); UI.amountLabel:SetShown(recipeMode)
+    UI.amount:SetShown(recipeMode and r~=nil); UI.amountLabel:SetShown(recipeMode and r~=nil); UI.amountLabel:SetText(r and r.catalogOnly and "Кол-во:" or "Крафтов:")
     UI.target:SetShown(routeMode); UI.targetLabel:SetShown(routeMode)
     UI.scale:SetShown(recipeMode and r~=nil)
     UI.scaleCaption:SetShown(recipeMode and r~=nil)
     UI.summary:SetShown(recipeMode and r~=nil)
     UI.outputCaption:SetShown(recipeMode and r~=nil)
     UI.detailScroll:ClearAllPoints()
-    UI.detailScroll:SetPoint("TOPLEFT",UI.right,"TOPLEFT",12,recipeMode and -328 or sourceMode and -40 or -80)
+    UI.detailScroll:SetPoint("TOPLEFT",UI.right,"TOPLEFT",12,recipeMode and (not r and -45 or r.catalogOnly and -296 or -328) or sourceMode and -40 or -80)
     UI.detailScroll:SetPoint("BOTTOMRIGHT",UI.right,"BOTTOMRIGHT",-30,12)
     UI.sourceTab:SetBackdropColor(sourceMode and .24 or .13,sourceMode and .20 or .15,sourceMode and .13 or .18,1)
     UI.recipeTab:SetBackdropColor(recipeMode and .24 or .13,recipeMode and .20 or .15,recipeMode and .13 or .18,1)
@@ -354,7 +378,7 @@ function UI.RenderDetails(reset)
         UI.detailTitle:SetText(r and r.name or "Источники получения")
         lines=F.Catalog.SourceLines(r)
         if r and r.raw and r.raw.url then UI.copyText=r.raw.url end
-        if not F.browseUnlearned and not UI.live then table.insert(lines,1,"Для проверки изученных рецептов: вкладка «Рецепт» → «Открыть профессию».") end
+        if not F.browseUnlearned and not UI.live then table.insert(lines,1,"Для проверки изученных рецептов нажми «Сверить рецепты» в верхней панели.") end
         UI.copyButton:SetShown(not not (r and r.raw and r.raw.url))
         UI.copyButton.text:SetText("Ссылка")
     elseif UI.mode=="route" then
@@ -386,17 +410,18 @@ function UI.RenderDetails(reset)
         end
     else
         UI.copyButton.text:SetText("Покупки")
-        UI.detailTitle:SetText(r and ((F.colors[r.d] or "")..r.name.."|r") or "Выбери рецепт")
-        if not r then lines={"Если список пуст, нажми «Открыть профессию», чтобы загрузить рецепты. Если у профессии нет рецептов, вернись к обзору."}; renderReagents(nil,1)
+        UI.detailTitle:SetText(r and ((r.learnState~="learned" and "|cffb4bac4" or F.colors[r.d] or "|cffe5b96b")..r.name.."|r") or "Выбери рецепт")
+        if not r then lines={"Нет подходящих рецептов. Включи показ неизученных, сбрось поиск или сверяй рецепты с игрой в верхней панели."}; renderReagents(nil,1)
         else
             drawScale(UI.scale,r)
             local limit=r.grey and tostring(r.grey) or "нет данных"
-            UI.scaleCaption:SetText((r.catalogOnly and "Расчёт: " or "Шанс: ")..ptext(r).."  /  Серый с: "..limit..(r.full and "" or "  /  неполные пороги"))
+            local req=F.Catalog.Required(r)
+            UI.scaleCaption:SetText(r.catalogOnly and ("Навык: "..(req or "?").."  /  Серый с: "..limit) or ("Шанс: "..ptext(r).."  /  Серый с: "..limit..(r.full and "" or "  /  неполные пороги")))
             local totalCost=F.Cost(r.mats,r.complete,n,false)
             UI.summary.cost:SetText(price(r.cost))
             UI.summary.total:SetText(price(totalCost))
             UI.summary.buy:SetText(price(F.Cost(r.mats,r.complete,n,true)))
-            UI.summary.per:SetText(price(r.per))
+            UI.summary.per:SetText(r.catalogOnly and "—" or price(r.per))
             summaryOutput(r,n,totalCost)
             matHeight=renderReagents(r,n)
             local copy={}
@@ -405,7 +430,7 @@ function UI.RenderDetails(reset)
                 if miss>0 then copy[#copy+1]=F.ItemName(m.id).." x"..miss end
             end
             UI.copyText=table.concat(copy,"\n")
-            if r.catalogOnly then lines[#lines+1]="|cffffb567"..F.Catalog.State(r)..". Расчёт предварительный, крафт недоступен.|r" end
+            if r.catalogOnly then lines[#lines+1]="|cffffb567"..F.Catalog.State(r)..". Стоимость ориентировочная; крафт недоступен без сверки и изучения.|r" end
             if r.raw then lines[#lines+1]="Data by ForeverDB.net — https://foreverdb.net" end
             if not r.complete then lines[#lines+1]="|cffff9966Неполный состав реагентов.|r" end
             if r.approx then lines[#lines+1]="|cff9fa6ae~ Шанс приблизительный (по цвету).|r" end
@@ -433,10 +458,15 @@ function UI.Render(reset)
     UI.title:SetText(F.prof and (F.prof..(UI.operation=="smelt" and " / Переплавка" or UI.operation=="camp" and " / Лагерь" or UI.operation=="other" and " / Другие рецепты" or "").."  |cffe5b96b"..F.skill.." / "..F.cap.."|r") or "Выбери профессию")
     UI.UpdateFreshness(false)
     local sortnames={"За +1","За крафт","По имени","По навыку"}
-    UI.sortButton.text:SetText(sortnames[UI.sort]); UI.groupButton.text:SetText(UI.grouped and "Категории" or "Список")
-    UI.filterButton.text:SetText(({"Все рецепты","Изучены","Не изучены","Не проверены","Дают навык"})[UI.learnFilter or 1])
+    UI.sortButton.text:SetText(sortnames[UI.sort])
+    UI.unknownCheck:SetChecked(F.db.showUnlearned or F.browseUnlearned)
+    if F.browseUnlearned then UI.unknownCheck:Disable() else UI.unknownCheck:Enable() end
     UI.sourceFilterButton.text:SetText(({"Все источники","Наставники","Торговцы","Добыча","Задания","Аукцион","Автоматически"})[UI.sourceFilter or 1])
-    UI.counter:SetText((UI.matchCount or 0).." / "..#catalogRows().." рецептов  /  "..(#data>0 and (UI.offset+1).."-"..math.min(#data,UI.offset+#UI.rows) or "0"))
+    local stats=F.Catalog.Stats(catalogRows())
+    UI.counter:SetText("Изучено: "..(stats.unchecked>0 and (stats.learned>0 and "≥"..stats.learned or "?") or tostring(stats.learned)).." / "..stats.total.."  |  "..(stats.unchecked>0 and ("Не проверено: "..stats.unchecked) or ("Не изучено: "..stats.unlearned)))
+    UI.listCount:SetText("Найдено: "..(UI.matchCount or 0).."  /  "..(#data>0 and (UI.offset+1).."–"..math.min(#data,UI.offset+#UI.rows) or "0"))
+    UI.emptyHint:SetShown(#data==0)
+    UI.emptyHint:SetText(stats.learned==0 and not F.db.showUnlearned and not F.browseUnlearned and "Изученные рецепты ещё не найдены.\nСверь рецепты или включи показ неизученных." or "Нет рецептов по выбранным фильтрам.")
     for i,b in ipairs(UI.rows) do
         local r=data[i+UI.offset]
         b.recipe=r
@@ -445,15 +475,18 @@ function UI.Render(reset)
             local indent=math.min(5,r.depth or 0)*14
             b.groupName:ClearAllPoints(); b.groupName:SetPoint("TOPLEFT",b,"TOPLEFT",9+indent,0); b.groupName:SetWidth(470-indent)
             b.groupName:SetText((r.closed and "+  " or "-  ")..r.name); b.groupName:Show()
-            b.groupCount:SetText(tostring(r.count)); b.groupCount:Show()
+            b.groupCount:SetText((F.db.showUnlearned or F.browseUnlearned) and (tostring(r.learned or 0).." / "..r.count) or tostring(r.count)); b.groupCount:Show()
             b.chance:SetText(""); updateBar(b.bar,nil); b.cost:SetText(""); b.per:SetText(""); b:SetBackdropColor(.22,.19,.13,1)
         elseif r then
-            b:Show(); b.groupName:Hide(); b.groupCount:Hide(); b.icon:Show(); b.icon:SetTexture(r.icon); b.icon:SetDesaturated(r.catalogOnly==true); b.name:SetText((r.catalogOnly and "|cff9fa6ae" or F.colors[r.d] or "|cffffffff")..r.name.."|r")
+            b:Show(); b.groupName:Hide(); b.groupCount:Hide(); b.icon:Show(); b.icon:SetTexture(r.icon); b.icon:SetDesaturated(r.learnState~="learned"); b.name:SetText((r.learnState~="learned" and "|cff9fa6ae" or F.colors[r.d] or "|cffffffff")..r.name.."|r")
             local indent=UI.grouped and math.min(4,#F.RecipeCategoryPath(r,UI.categorySplit))*10 or 0
             b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT",5+indent,0)
             b.name:ClearAllPoints(); b.name:SetPoint("TOPLEFT",b,"TOPLEFT",37+indent,-1); b.name:SetWidth(218-indent)
             b.bands:ClearAllPoints(); b.bands:SetPoint("TOPLEFT",b,"TOPLEFT",37+indent,-17); b.bands:SetWidth(218-indent)
-            b.bands:SetText(r.catalogOnly and F.Catalog.State(r)..(r.o and " / "..r.o or "") or bandtext(r)); b.chance:SetText(ptext(r)); updateBar(b.bar,r); b.cost:SetText(price(r.cost)); b.per:SetText(price(r.per))
+            local req=F.Catalog.Required(r)
+            b.bands:SetText(r.catalogOnly and F.Catalog.State(r)..(req and " / навык "..req or "") or bandtext(r))
+            b.chance:SetText(r.catalogOnly and "—" or ptext(r)); updateBar(b.bar,not r.catalogOnly and r or nil)
+            b.cost:SetText(price(r.cost)); b.per:SetText(r.catalogOnly and "—" or price(r.per)); b.per:SetTextColor(unpack(not r.catalogOnly and r.per and GREEN or DIM))
             if r.id==UI.selected then b:SetBackdropColor(.23,.205,.14,1)
             elseif i%2==0 then b:SetBackdropColor(.105,.12,.15,1)
             else b:SetBackdropColor(.085,.1,.125,1) end
@@ -471,14 +504,16 @@ function UI.Refresh()
     UI.live=not F.browseUnlearned and F.Craft.Active()==F.profID and F.profID~=nil and ProfessionsFrame and ProfessionsFrame:IsShown() or false
     if not F.browseUnlearned and #F.rows==0 and not UI.live and F.profID then F.LoadRecipes(tostring(F.profID)) end
     if UI.live then
+        local hadRows=#F.rows>0
         local ok,msg=F.Scan(); UI.lastError=not ok and msg or nil
-        if ok then F.Craft.requested=nil; UI.requestedID=nil; if F.Craft.action=="open" then F.Craft.action=nil; F.Craft.lastOpen="active" end; UI.openError=nil end
+        if ok then if not hadRows then UI.revealLearned=true end; F.Craft.requested=nil; UI.requestedID=nil; if F.Craft.action=="open" then F.Craft.action=nil; F.Craft.lastOpen="active" end; UI.openError=nil end
         F.Craft.Conceal()
         if ok and (old~=F.profID or UI.target:GetText()=="") then
             UI.target:SetText(tostring(F.cap)); UI.offset=0; UI.selected=nil
         elseif not ok then F.Reprice() end
     else F.Reprice() end
     F.Catalog.Rebuild()
+    if UI.revealLearned then local all=catalogRows(); local split=F.CategorySlots(all); for _,r in ipairs(all) do if r.learnState=="learned" then F.ExpandRecipePath(r,UI.collapsed,split) end end; UI.revealLearned=nil end
     if F.cap and UI.target:GetText()=="" then UI.target:SetText(tostring(F.cap)) end
     UI.Render()
     UI.UpdateFreshness(true)
@@ -510,20 +545,24 @@ function UI.Build()
     head:SetScript("OnDragStart",function() f:StartMoving() end)
     head:SetScript("OnDragStop",function() f:StopMovingOrSizing(); local a,_,b,x,y=f:GetPoint(1); F.db.pos={a,b,x,y} end)
     label(head,14,5,200,22,"CRAFTVISION",GOLD,true)
-    label(head,14,28,220,18,"ПРОФЕССИИ  /  0.6.0",DIM)
+    label(head,14,28,220,18,"ПРОФЕССИИ  /  0.6.1",DIM)
     UI.title=label(head,245,7,625,36,"",WHITE,true)
     UI.profSwitch=button(head,875,11,150,28,"Все профессии",function() if UI.screen=="recipes" and UI.operation~="craft" then UI.OpenGather(F.profID) else UI.ShowOverview() end end)
     button(head,W-44,10,30,30,"X",function() f:Hide() end)
-    UI.status=label(f,16,55,1048,24,"",DIM)
+    UI.status=label(f,16,55,835,24,"",DIM)
     local body=CreateFrame("Frame",nil,f); body:SetAllPoints(f); UI.body=body
     UI.search=edit(body,16,87,146,28,"",false)
     local hint=label(UI.search,7,0,132,28,"Поиск рецепта",DIM)
     UI.searchHint=hint
-    UI.search:SetScript("OnTextChanged",function() hint:SetShown(UI.search:GetText()==""); UI.offset=0; UI.Render(true) end)
-    UI.filterButton=button(body,170,87,110,28,"Все рецепты",function() UI.learnFilter=(UI.learnFilter or 1)%5+1; UI.offset=0; UI.Render(true) end)
-    UI.groupButton=button(body,288,87,88,28,"Категории",function() UI.grouped=not UI.grouped; UI.offset=0; UI.Render(true) end)
-    UI.sortButton=button(body,384,87,88,28,"По навыку",function() UI.sort=UI.sort%4+1; UI.offset=0; UI.Render(true) end)
-    UI.sourceFilterButton=button(body,480,87,144,28,"Все источники",function() UI.sourceFilter=(UI.sourceFilter or 1)%7+1; UI.offset=0; UI.Render(true) end)
+    UI.search:SetScript("OnTextChanged",function() hint:SetShown(UI.search:GetText()==""); UI.offset=0; if not UI.settingPage then UI.Render(true) end end)
+    UI.syncButton=button(body,864,55,200,24,"Сверить рецепты",function() if F.Craft.Active()==F.profID then UI.Refresh() else UI.OpenNative() end end)
+    local check=CreateFrame("CheckButton",nil,body,"UICheckButtonTemplate"); check:SetSize(24,24); check:SetPoint("TOPLEFT",body,"TOPLEFT",169,-89); check:SetHitRectInsets(0,-190,0,0)
+    UI.unknownCheck=check; label(body,195,87,180,28,"Показывать неизученные\nрецепты",WHITE)
+    check:SetScript("OnClick",function(self) F.db.showUnlearned=not not self:GetChecked(); UI.offset=0; UI.Render(true) end)
+    check:SetScript("OnEnter",function(self) GameTooltip:SetOwner(self,"ANCHOR_TOP"); GameTooltip:AddLine("Показывать неизученные рецепты"); GameTooltip:AddLine("Также показывает записи, состояние которых ещё не проверено.",.8,.8,.8,true); GameTooltip:Show() end)
+    check:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    UI.sortButton=button(body,385,87,95,28,"По навыку",function() UI.sort=UI.sort%4+1; UI.offset=0; UI.Render(true) end)
+    UI.sourceFilterButton=button(body,486,87,138,28,"Все источники",function() UI.sourceFilter=(UI.sourceFilter or 1)%7+1; UI.offset=0; UI.Render(true) end)
     UI.recipeTab=button(body,638,87,68,28,"Рецепт",function() UI.mode="recipe"; UI.RenderDetails(true) end)
     UI.sourceTab=button(body,712,87,94,28,"Источники",function() UI.mode="sources"; UI.RenderDetails(true) end)
     UI.routeTab=button(body,812,87,74,28,"Маршрут",function() UI.mode="route"; UI.RenderDetails(true) end)
@@ -534,6 +573,7 @@ function UI.Build()
     label(left,264,3,66,24,"Шанс",DIM,false,"RIGHT")
     label(left,336,3,126,24,"1 крафт",DIM,false,"RIGHT")
     label(left,470,3,126,24,"За 1 очко",DIM,false,"RIGHT")
+    UI.emptyHint=label(left,30,160,548,90,"",DIM,true,"CENTER"); UI.emptyHint:SetWordWrap(true); UI.emptyHint:Hide()
     left:EnableMouseWheel(true); left:SetScript("OnMouseWheel",function(_,d) UI.offset=UI.offset-d*3; UI.Render() end)
     for i=1,12 do
         local b=CreateFrame("Button",nil,left,"BackdropTemplate"); b:SetSize(596,35); b:SetPoint("TOPLEFT",left,"TOPLEFT",6,-(28+(i-1)*36)); skin(b,.085,.1,.125)
@@ -553,12 +593,17 @@ function UI.Build()
             else UI.selected=self.recipe.id; UI.mode=self.recipe.catalogOnly and "sources" or "recipe" end
             UI.Render(true)
         end end)
+        b:SetScript("OnEnter",function(self) local r=self.recipe; if not r or r.header then return end; GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(r.name,1,.82,.4,true); GameTooltip:AddLine(F.Catalog.State(r).." / ID: "..r.id); if r.raw and #(r.raw.sameNameRecipes or {})>0 then GameTooltip:AddLine("В базе есть другие рецепты с таким названием.",.8,.8,.8,true) end; local req=F.Catalog.Required(r); if req then GameTooltip:AddLine("Требуемый навык: "..req) end; if r.raw and r.raw.speculation then GameTooltip:AddLine("Доступность в Forever не подтверждена",1,.7,.3,true) end; GameTooltip:Show() end)
+        b:SetScript("OnLeave",function() GameTooltip:Hide() end)
         b:EnableMouseWheel(true); b:SetScript("OnMouseWheel",function(_,d) UI.offset=UI.offset-d*3; UI.Render() end)
         UI.rows[i]=b
     end
     local right=panel(body,638,126,426,476,.065,.078,.097)
     UI.right=right
     UI.detailTitle=label(right,12,6,402,28,"Выбери рецепт",GOLD,true)
+    local titleHit=CreateFrame("Frame",nil,right); titleHit:SetAllPoints(UI.detailTitle); titleHit:EnableMouse(true)
+    titleHit:SetScript("OnEnter",function(self) local r=selectedRecipe(); if not r then return end; GameTooltip:SetOwner(self,"ANCHOR_TOP"); GameTooltip:AddLine(r.name,1,.82,.4,true); GameTooltip:AddLine("ID: "..r.id); GameTooltip:Show() end)
+    titleHit:SetScript("OnLeave",function() GameTooltip:Hide() end)
     UI.amountLabel=label(right,12,38,70,24,"Крафтов:",DIM); UI.amount=edit(right,82,37,68,26,"1",true)
     UI.targetLabel=label(right,12,38,78,24,"Цель:",DIM); UI.target=edit(right,90,37,80,26,"",true)
     UI.scaleCaption=label(right,12,69,400,22,"",WHITE)
@@ -599,10 +644,12 @@ function UI.Build()
     UI.bestPanel:Hide()
     UI.amount:SetScript("OnTextChanged",function() UI.RenderDetails() end)
     UI.target:SetScript("OnTextChanged",function() if UI.mode=="route" then UI.RenderDetails() end end)
-    UI.counter=label(body,16,611,330,24,"",DIM)
-    button(body,360,611,62,26,"<",function() UI.offset=UI.offset-#UI.rows; UI.Render() end)
-    button(body,430,611,62,26,">",function() UI.offset=UI.offset+#UI.rows; UI.Render() end)
-    button(body,500,611,124,26,"В начало",function() UI.offset=0; UI.Render() end)
+    UI.counter=label(body,16,606,350,18,"",DIM)
+    UI.listCount=label(body,16,625,350,16,"",DIM)
+    button(body,370,611,46,26,"<",function() UI.offset=UI.offset-#UI.rows; UI.Render() end)
+    button(body,422,611,46,26,">",function() UI.offset=UI.offset+#UI.rows; UI.Render() end)
+    button(body,474,611,72,26,"Свернуть",function() for _,r in ipairs(catalogRows()) do local key=""; for _,cat in ipairs(F.RecipeCategoryPath(r,UI.categorySplit)) do key=key.."/"..tostring(cat.id); UI.collapsed[key]=true end end; UI.offset=0; UI.Render(true) end)
+    button(body,552,611,72,26,"Раскрыть",function() for k in pairs(UI.collapsed) do if k~="_initialized" then UI.collapsed[k]=nil end end; UI.offset=0; UI.Render(true) end)
     UI.openRecipeButton=button(body,638,611,195,26,"Окно Blizzard",function() UI.OpenNative() end)
     button(body,841,611,223,26,"Скан аукциона",function() F.Auction.Start() end)
     local credit=label(f,16,642,1048,22,"База: "..F.Catalog.Build().."  /  Data by ForeverDB.net — https://foreverdb.net",DIM,false,"CENTER")
@@ -696,9 +743,10 @@ function UI.ShowOverview()
 end
 function UI.RecipePage(id,mode,operation)
     local p=F.Professions.Get(id); F.browseUnlearned=p and not p.learned or false
-    UI.learnFilter=1; UI.sourceFilter=1
+    UI.grouped=true; UI.sourceFilter=1
+    if F.profID~=id then UI.settingPage=true; UI.search:SetText(""); UI.settingPage=nil end
     UI.gatherID=nil; UI.operation=operation or (F.Professions.Kind(id)=="mining" and "smelt" or F.Professions.Kind(id)=="gather" and "camp" or "craft"); UI.screen="recipes"; UI.mode=mode or "recipe"; UI.selected=nil; UI.offset=0
-    local key=tostring(id)..":"..UI.operation; if type(F.db.collapsedCategories[key])~="table" then F.db.collapsedCategories[key]={} end; UI.collapsed=F.db.collapsedCategories[key]
+    local key=tostring(id)..":"..UI.operation..":catalog2"; if type(F.db.collapsedCategories[key])~="table" then F.db.collapsedCategories[key]={} end; UI.collapsed=F.db.collapsedCategories[key]
     UI.overview:Hide(); UI.overviewFoot:Hide(); UI.gatherPanel:Hide(); UI.body:Show(); UI.profSwitch:Show(); UI.routeTab:SetShown(UI.operation=="craft" or UI.operation=="smelt"); UI.bestTab:SetShown(UI.operation=="craft" or UI.operation=="smelt"); UI.profSwitch.text:SetText(UI.operation~="craft" and "К профессии" or "Все профессии"); if UI.operation=="camp" or UI.operation=="other" then UI.mode="recipe" end; UI.only=false
     if F.browseUnlearned then
         F.rows,F.byID={},{}; F.prof,F.profID,F.skill,F.cap,F.recipeAt=p.name,id,0,0,nil
@@ -709,6 +757,7 @@ function UI.RecipePage(id,mode,operation)
         end
     end
     if F.browseUnlearned then UI.routeTab:Hide(); UI.bestTab:Hide() end
+    if p and p.learned then F.prof,F.profID,F.skill,F.cap=p.name,id,p.skill>0 and p.skill or F.skill,p.cap>0 and p.cap or F.cap end
     F.Catalog.Rebuild(); UI.target:SetText(F.cap and tostring(F.cap) or "")
 end
 function UI.OpenNative(book)
@@ -734,7 +783,7 @@ function UI.BuildSecure()
         if down then return end
         if InCombatLockdown and InCombatLockdown() then return end
         local id=self.fcSpell; local mode=self.fcMode
-        if not id or not UI.frame:IsShown() or UI.screen~="recipes" or UI.mode~="recipe" then self:SetAttribute("type",nil); return end
+        if not id or not UI.frame:IsShown() or UI.screen~="recipes" or (mode=="craft" and UI.mode~="recipe") then self:SetAttribute("type",nil); return end
         if mode=="open" then
             local state=F.Craft.Controls(F.byID[UI.selected],UI.requestedID)
             if F.profID~=self.fcProfession or not state.canOpen or state.spell~=id then self:SetAttribute("type",nil); return end
@@ -769,8 +818,8 @@ function UI.SyncSecure()
             UI.Refresh(); return
         end
         local state=UI.UpdateCraftControls()
-        if state and state.canOpen then target=UI.craftAll; id=state.spell; mode="open"
-        elseif state and state.canCraft then local r=F.byID[UI.selected]; target=UI.craftButton; id=r and r.id; mode="craft" end
+        if state and state.canOpen then target=UI.syncButton; id=state.spell; mode="open"
+        elseif state and state.canCraft and UI.mode=="recipe" then local r=F.byID[UI.selected]; target=UI.craftButton; id=r and r.id; mode="craft" end
     end
     if not target or not id or not target:IsVisible() then if b:IsShown() then b:Hide() end; if b.fcSpell then b:SetAttribute("type",nil); b.fcSpell=nil end; return end
     local x,y=target:GetLeft(),target:GetTop(); if not x or not y then b:Hide(); return end

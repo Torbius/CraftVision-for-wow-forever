@@ -17,6 +17,7 @@ function F.Init()
     for _, k in ipairs({"prices","vendors","seen","recipes","collapsedCategories"}) do
         if type(F.db[k])~="table" then F.db[k]={} end
     end
+    if F.db.showUnlearned==nil then F.db.showUnlearned=true end
     if F.db.auto==nil then F.db.auto=true end
     if F.db.minimap==nil then F.db.minimap=true end
     if type(F.db.mapAngle)~="number" then F.db.mapAngle=225 end
@@ -258,10 +259,11 @@ function F.Scan()
     local ids=call(T.GetAllRecipeIDs)
     if not ids or #ids==0 then return false,"Нет загруженных рецептов" end
     local rows,by={},{}
-    local categories={}
+    local categories={}; local scanStates={}; local missing=0
     F.scanProfID=info.professionID
     for recipeOrder,id in ipairs(ids) do
         local ri=call(T.GetRecipeInfo,id)
+        if type(ri)=="table" and type(ri.learned)=="boolean" then scanStates[id]=ri.learned else missing=missing+1 end
         if ri and ri.learned and not ri.isDummyRecipe and not ri.isGatheringRecipe and not ri.isSalvageRecipe and not ri.isRecraft and not ri.disabled then
             local s=info.skillLevel
             F.Observe(id,s,ri.relativeDifficulty)
@@ -289,11 +291,12 @@ function F.Scan()
     F.skill,F.cap=info.skillLevel,info.maxSkillLevel
     F.prof=(type(info.professionName)=="string" and info.professionName:match("%S") and info.professionName) or info.parentProfessionName or "Профессия"
     F.profID=info.professionID; F.modifier=info.skillModifier or 0
-    F.SaveRecipes()
+    F.SaveRecipes(scanStates,missing==0)
     return true
 end
 -- Fallback for older snapshots: keep the old leaf name without guessing its parent.
 local function recipePath(r)
+    if type(r.catalogPath)=="table" and #r.catalogPath>0 then return r.catalogPath end
     if type(r.categoryPath)=="table" and #r.categoryPath>0 then return r.categoryPath end
     local name=type(r.category)=="string" and r.category:match("%S") and r.category or "Без категории"
     return {{id=r.categoryID or 0,name=name}}
@@ -334,10 +337,10 @@ function F.GroupRecipes(rows,collapsed,searching,split)
             key=key.."/"..tostring(cat.id)
             local child=node.map[key]
             if not child then
-                child={key=key,name=cat.name,order=cat.order,children={},map={},recipes={},count=0}
+                child={key=key,name=cat.name,order=cat.order,children={},map={},recipes={},count=0,learned=0}
                 node.map[key]=child; node.children[#node.children+1]=child
             end
-            child.count=child.count+1; node=child
+            child.count=child.count+1; if r.learnState=="learned" or not r.learnState then child.learned=child.learned+1 end; node=child
         end
         node.recipes[#node.recipes+1]=r
     end
@@ -350,8 +353,8 @@ function F.GroupRecipes(rows,collapsed,searching,split)
             return a.key<b.key
         end)
         for _,child in ipairs(node.children) do
-            local closed=not searching and not not collapsed[child.key]
-            flat[#flat+1]={header=true,key=child.key,name=child.name,count=child.count,depth=depth,closed=closed}
+            local closed=not searching and collapsed[child.key]==true
+            flat[#flat+1]={header=true,key=child.key,name=child.name,count=child.count,learned=child.learned,depth=depth,closed=closed}
             if not closed then walk(child,depth+1) end
         end
         for _,r in ipairs(node.recipes) do flat[#flat+1]=r end
@@ -362,17 +365,17 @@ local function copyTree(v)
     if type(v)~="table" then return v end
     local t={}; for k,x in pairs(v) do t[k]=copyTree(x) end; return t
 end
-function F.SaveRecipes()
+function F.SaveRecipes(states,complete)
     if not F.prof or not F.skill or not F.cap or #F.rows==0 then return end
     local key=tostring(F.profID or F.prof)
     local rows={}
     for _,original in ipairs(F.rows) do
-        local r={}; for k,v in pairs(original) do if k~="raw" and k~="learnState" then r[k]=copyTree(v) end end; rows[#rows+1]=r
+        local r={}; for k,v in pairs(original) do if k~="raw" and k~="learnState" and k~="catalogPath" then r[k]=copyTree(v) end end; rows[#rows+1]=r
         r.cost=nil; r.per=nil; r.raw=nil; r.learnState=nil
         for _,m in ipairs(r.mats) do m.price=nil; m.source=nil; m.age=nil; m.have=nil end
     end
     local at=GetServerTime and GetServerTime() or time()
-    F.db.recipes[key]={rows=rows,prof=F.prof,profID=F.profID,skill=F.skill,cap=F.cap,modifier=F.modifier,at=at}
+    F.db.recipes[key]={rows=rows,prof=F.prof,profID=F.profID,skill=F.skill,cap=F.cap,modifier=F.modifier,at=at,states=states,complete=complete}
     F.db.lastProfession=key; F.recipeAt=at
 end
 function F.LoadRecipes(key)

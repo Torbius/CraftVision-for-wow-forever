@@ -2,7 +2,7 @@
 
 **Profession management, crafting economics and skill-up planning for World of Warcraft: Forever.**
 
-Current development version: **0.6.0 — catalog preview** (Interface 16001). In-game UI: Russian.
+Current development version: **0.6.1 — catalog preview** (Interface 16001). In-game UI: Russian.
 
 [Report a bug or request a feature](https://github.com/Torbius/CraftVision-for-wow-forever/issues/new/choose).
 
@@ -18,11 +18,11 @@ Current development version: **0.6.0 — catalog preview** (Interface 16001). In
 
 ## Installation
 
-1. Download the complete `CraftVision-v0.6.0.zip` from the [catalog build workflow](https://github.com/Torbius/CraftVision-for-wow-forever/actions/workflows/catalog-fetch.yml) (Artifacts; GitHub sign-in may be required). Extract the outer artifact archive, then the addon ZIP. The source checkout intentionally contains an empty data placeholder.
+1. Download the complete `CraftVision-v0.6.1.zip` from the [catalog build workflow](https://github.com/Torbius/CraftVision-for-wow-forever/actions/workflows/catalog-fetch.yml) (Artifacts; GitHub sign-in may be required). Extract the outer artifact archive, then the addon ZIP. The source checkout intentionally contains an empty data placeholder.
 2. Close the game.
 3. Copy the `CraftVision` directory into the Forever client's `Interface/AddOns` directory.
 4. Start the game and enable CraftVision in the add-on list.
-5. Use `/cv` or `/craftvision` to open the profession overview, then select a profession.
+5. Use `/cv` or `/craftvision` to open the profession overview, then select a profession. Use the “Сверить рецепты” button to read learned recipes from the game. The checkbox toggles the unlearned/unchecked records without changing grouping.
 
 If upgrading from ForeverCraft, see [migration instructions](docs/MIGRATION.md). Do not run both add-ons at the same time.
 

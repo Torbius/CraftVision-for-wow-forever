@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 — catalog navigation and state
+
+- Persistent unlearned-recipe checkbox, shared category tree and group counts.
+- Explicit learned/unlearned/unchecked state, cached positive and negative evidence, synchronization control available on every recipe tab.
+- Hide skill-up estimates for catalog-only recipes; preserve native crafting safeguards.
+- Compact empty state and bulk category expansion/collapse.
+
 ## 0.6.0 — catalog preview
 
 - Full offline ForeverDB profession catalog, including unlearned and unchecked recipes.

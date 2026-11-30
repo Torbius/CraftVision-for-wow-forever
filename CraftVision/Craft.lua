@@ -4,7 +4,7 @@ local function combat() return InCombatLockdown and InCombatLockdown() end
 function C.Professions(includeUnlearned) return F.Professions.List(includeUnlearned) end
 function C.Active()
     local T=C_TradeSkillUI
-    if not T or F.call(T.IsDataSourceChanging) or not F.call(T.IsTradeSkillReady) or F.call(T.IsTradeSkillLinked) or F.call(T.IsTradeSkillGuild) then return nil end
+    if not T or F.call(T.IsDataSourceChanging) or (T.IsTradeSkillReady and not F.call(T.IsTradeSkillReady)) or F.call(T.IsTradeSkillLinked) or F.call(T.IsTradeSkillGuild) then return nil end
     local p=F.call(T.GetBaseProfessionInfo)
     if p and p.skillLevel and p.skillLevel>0 then return p.professionID end
 end
