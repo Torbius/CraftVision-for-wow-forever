@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: CraftVision
+## Notes: Profession costs and skill-up planner for WoW Forever
+## Notes-ruRU: Стоимость крафта и планирование прокачки профессий
+## Author: Torbius
+## Version: 0.5.6
+## IconTexture: Interface\Icons\Trade_BlackSmithing
+## OptionalDeps: Auctionator, SkillUpForever, BestSkillUp
+## SavedVariables: ForeverCraftAuctionDB
+## SavedVariablesPerCharacter: ForeverCraftDB
+Thresholds.lua
+Core.lua
+Auction.lua
+Professions.lua
+Craft.lua
+UI.lua

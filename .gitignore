@@ -1,0 +1,16 @@
+# Local credentials and developer environment
+.env
+.env.*
+!.env.example
+*.key
+secrets.json
+config.local.json
+__pycache__/
+.venv/
+*.pyc
+WTF/
+SavedVariables/
+*.bak
+*.zip
+.DS_Store
+Thumbs.db

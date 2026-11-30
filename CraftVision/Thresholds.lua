@@ -1,0 +1,3 @@
+local _, F = ...
+-- Optional built-in thresholds. No third-party data is distributed in this snapshot.
+F.thresholds = {}
