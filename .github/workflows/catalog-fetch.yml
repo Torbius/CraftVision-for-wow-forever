@@ -1,0 +1,99 @@
+name: Fetch ForeverDB catalog
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/catalog-fetch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: foreverdb-catalog
+  cancel-in-progress: false
+jobs:
+  fetch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Collect all professions (read-only)
+        env:
+          FOREVERDB_API_KEY: ${{ secrets.FOREVERDB_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, pathlib, urllib.request, urllib.error, sys
+          key=os.environ.get("FOREVERDB_API_KEY")
+          if not key: sys.exit("Missing API secret")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *a, **kw): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          base="https://api.foreverdb.net/api/v1/"
+          headers={"X-API-Key":key,"Accept":"application/json","User-Agent":"CraftVision DataBuilder/0.6 (+https://github.com/Torbius/CraftVision-for-wow-forever)"}
+          def get(path):
+              for attempt in range(4):
+                  time.sleep(2.2)
+                  try:
+                      with opener.open(urllib.request.Request(base+path,headers=headers),timeout=45) as response:
+                          raw=response.read(25_000_001)
+                          if len(raw)>25_000_000: raise RuntimeError("Oversize response")
+                          obj=json.loads(raw)
+                          assert isinstance(obj["meta"],dict) and "data" in obj
+                          return obj
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429,500,502,503,504) or attempt==3: sys.exit(f"{path}: HTTP {e.code}")
+                      try: delay=float(e.headers.get("Retry-After","5"))
+                      except ValueError: delay=10
+                      time.sleep(min(60,max(3,delay)))
+                  except (urllib.error.URLError,TimeoutError):
+                      if attempt==3: sys.exit("Transport failed")
+                      time.sleep(5)
+          start=get("meta")
+          build=start["meta"]["build"]
+          index=get("professions?lang=ru")
+          slugs="alchemy blacksmithing enchanting engineering leatherworking tailoring herbalism mining skinning cooking first-aid fishing".split()
+          assert set(x["slug"] for x in index["data"])==set(slugs)
+          out=pathlib.Path("catalog");out.mkdir()
+          def save(name,data): (out/name).write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf-8")
+          save("meta.json",start)
+          save("professions.json",index)
+          for slug in slugs:
+              offset=0; recipes=[]; seen=set(); total=None; first=None
+              while True:
+                  page=get(f"professions/{slug}?lang=ru&limit=100&offset={offset}")
+                  m=page["meta"]; d=page["data"]
+                  assert m["build"]==build and d["slug"]==slug and m["offset"]==offset
+                  if total is None: total=m["total"]; first=page
+                  assert m["total"]==total and 0<=total<=10000
+                  batch=d["recipes"]
+                  for r in batch:
+                      assert type(r["spellId"])==int and r["spellId"]>0 and r["spellId"] not in seen
+                      seen.add(r["spellId"]); recipes.append(r)
+                  offset+=len(batch)
+                  if offset==total: break
+                  assert batch and offset<total
+              first["data"]["recipes"]=recipes
+              first["meta"]["offset"]=0
+              first["meta"]["limit"]=total
+              first["meta"]["next"]=None
+              save(slug+".json",first)
+              print(f"{slug}: {len(recipes)} recipes",flush=True)
+              if slug=="blacksmithing":
+                  for r in recipes[:2]:
+                      print("Example schema:",json.dumps({k:v for k,v in r.items() if k in ("spellId","name","nameEn","category","skill","makes","reagents","learnedFrom","campTier","speculation","sources")},ensure_ascii=False)[:3500],flush=True)
+                  for r in recipes:
+                      if r.get("learnedFrom",{}).get("recipeItems"):
+                          print("Recipe item example:",json.dumps(r["learnedFrom"],ensure_ascii=False)[:4500],flush=True);break
+          for slug in ("herbalism","mining","skinning","fishing"):
+              d=get("gathering/"+slug+"?lang=ru")
+              assert d["meta"]["build"]==build
+              save("gathering-"+slug+".json",d)
+              print("Gathering",slug,"keys:",list(d["data"]) if isinstance(d["data"],dict) else type(d["data"]).__name__,flush=True)
+          assert get("meta")["meta"]["build"]==build
+          (out/"NOTICE.txt").write_text("Data by ForeverDB.net — https://foreverdb.net\\nData licences and per-record source notices are preserved in the JSON. See https://foreverdb.net/about#data-sources-and-licences.\\n",encoding="utf-8")
+          print("Complete catalog, build",build,flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ForeverDB-catalog
+          path: catalog/
+          if-no-files-found: error
+          retention-days: 7
