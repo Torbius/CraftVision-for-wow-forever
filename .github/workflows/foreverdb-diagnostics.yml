@@ -1,0 +1,77 @@
+name: ForeverDB API diagnostics
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/foreverdb-diagnostics.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foreverdb-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify API access and response schemas
+        env:
+          FOREVERDB_API_KEY: ${{ secrets.FOREVERDB_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, time
+          from urllib.request import Request, build_opener, HTTPRedirectHandler
+          from urllib.error import HTTPError, URLError
+
+          key = os.environ.get("FOREVERDB_API_KEY", "")
+          if not key:
+              sys.exit("FOREVERDB_API_KEY is missing or unavailable")
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = build_opener(NoRedirect())
+          base = "https://api.foreverdb.net/api/v1/"
+          headers = {"X-API-Key": key, "Accept": "application/json",
+                     "User-Agent": "CraftVision-DataBuilder/0.1 (+https://github.com/Torbius/CraftVision-for-wow-forever)"}
+          def shape(value, depth=3):
+              if depth == 0:
+                  return type(value).__name__
+              if isinstance(value, dict):
+                  return {k: shape(v, depth-1) for k,v in value.items()
+                          if isinstance(k, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", k)}
+              if isinstance(value, list):
+                  return {"length": len(value), "first": shape(value[0], depth-1) if value else None}
+              return type(value).__name__
+          def probe(path):
+              try:
+                  with opener.open(Request(base+path, headers=headers), timeout=25) as r:
+                      raw = r.read(8_000_001)
+                      if len(raw) > 8_000_000:
+                          sys.exit("Response exceeded size limit")
+                      obj = json.loads(raw)
+                      print(path, "HTTP", r.status, flush=True)
+              except HTTPError as e:
+                  sys.exit(f"HTTP {e.code} for {path}")
+              except (URLError, TimeoutError, ValueError, OSError):
+                  sys.exit(f"Transport or JSON failure for {path}")
+              if not isinstance(obj, dict) or "data" not in obj or not isinstance(obj.get("meta"), dict):
+                  sys.exit("Unexpected API envelope")
+              print(json.dumps(shape(obj, 5), ensure_ascii=True), flush=True)
+              meta = obj["meta"]
+              for name in ("total", "count", "limit", "offset", "attributionRequired"):
+                  v = meta.get(name)
+                  if type(v) in (int, bool):
+                      print(f"meta.{name} = {v}", flush=True)
+              return obj["data"]
+          print("Data by ForeverDB.net — https://foreverdb.net")
+          for i, path in enumerate(("meta", "professions", "professions/blacksmithing?limit=1", "professions/blacksmithing?limit=1&lang=ru")):
+              if i:
+                  time.sleep(3)
+              probe(path)
+          print("API diagnostics completed; no response values or credentials exported.")
+          PY
