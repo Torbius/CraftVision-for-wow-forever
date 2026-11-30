@@ -32,14 +32,15 @@ jobs:
           find CraftVision -name '*.lua' -print0 | xargs -0 -n 1 luac5.1 -p
           lua5.1 tests/catalog.lua
           lua5.1 tests/catalog_navigation.lua
+          lua5.1 tests/localization.lua
       - name: Package complete addon and verify archive
         run: |
           mkdir -p dist
-          zip -qr dist/CraftVision-v0.6.1.zip CraftVision
-          unzip -t dist/CraftVision-v0.6.1.zip
+          zip -qr dist/CraftVision-v0.6.2.zip CraftVision
+          unzip -t dist/CraftVision-v0.6.2.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: CraftVision-v0.6.1-full
-          path: dist/CraftVision-v0.6.1.zip
+          name: CraftVision-v0.6.2-full
+          path: dist/CraftVision-v0.6.2.zip
           if-no-files-found: error
           retention-days: 30

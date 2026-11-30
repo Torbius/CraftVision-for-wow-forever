@@ -1,0 +1,10 @@
+Русская локализация имен по идентификаторам.
+Источник дополнительного словаря: CMaNGOS Classic-DB, GPL-3.0.
+https://github.com/cmangos/classic-db/tree/04bc47631b680b99cdfeee88488dafb5e871c207/locales/Russian
+Изменения: выборка только идентификаторов, присутствующих в снимке ForeverDB; преобразование полей названий в Lua.
+Указание авторства и условия: https://github.com/cmangos/classic-db/blob/04bc47631b680b99cdfeee88488dafb5e871c207/COPYRIGHT.md
+Текст лицензии: Data/GPL-3.0.txt.
+Игровые названия, изображения и материалы принадлежат Blizzard Entertainment или ее правообладателям.
+Резервные переводы CraftVision отмечены звездочкой и не выдаются за официальную локализацию.
+QuestieDB: необязательная интеграция через публичный API, данные не копируются.
+https://github.com/Questie/QuestieDB

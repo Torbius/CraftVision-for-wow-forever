@@ -1,3 +1,8 @@
+## 0.6.2
+- Russian localization layer for recipe, item, NPC, quest, zone, currency, category and source labels.
+- ID-based CMaNGOS name lookup, optional QuestieDB API, and explicitly marked unofficial translations.
+- No raw provider explanations in player-facing panels; original recipe names remain searchable.
+
 # Changelog
 
 ## 0.6.1 — catalog navigation and state

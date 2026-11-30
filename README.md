@@ -2,7 +2,7 @@
 
 **Profession management, crafting economics and skill-up planning for World of Warcraft: Forever.**
 
-Current development version: **0.6.1 — catalog preview** (Interface 16001). In-game UI: Russian.
+Current development version: **0.6.2 — catalog preview** (Interface 16001). In-game UI: Russian.
 
 [Report a bug or request a feature](https://github.com/Torbius/CraftVision-for-wow-forever/issues/new/choose).
 
@@ -18,7 +18,7 @@ Current development version: **0.6.1 — catalog preview** (Interface 16001). In
 
 ## Installation
 
-1. Download the complete `CraftVision-v0.6.1.zip` from the [catalog build workflow](https://github.com/Torbius/CraftVision-for-wow-forever/actions/workflows/catalog-fetch.yml) (Artifacts; GitHub sign-in may be required). Extract the outer artifact archive, then the addon ZIP. The source checkout intentionally contains an empty data placeholder.
+1. Download the complete `CraftVision-v0.6.2.zip` from the [catalog build workflow](https://github.com/Torbius/CraftVision-for-wow-forever/actions/workflows/catalog-fetch.yml) (Artifacts; GitHub sign-in may be required). Extract the outer artifact archive, then the addon ZIP. The source checkout intentionally contains an empty data placeholder.
 2. Close the game.
 3. Copy the `CraftVision` directory into the Forever client's `Interface/AddOns` directory.
 4. Start the game and enable CraftVision in the add-on list.
@@ -59,3 +59,6 @@ The game UI has persistent attribution and a selectable URL; see [credits](CREDI
 ## Development
 
 `python tools/fetch_catalog.py catalog` downloads a snapshot using `FOREVERDB_API_KEY` from the environment. `python tools/build_catalog.py catalog CraftVision` generates the offline database. Run `lua5.1 tests/catalog.lua` with the generated database and validate all Lua files with `luac5.1 -p`. Do not commit keys or raw responses. See [changelog](CHANGELOG.md).
+
+### Russian entity localization
+The interface translates provider labels and explanations. Names are resolved from the Russian game client, ForeverDB, optional QuestieDB, then the included CMaNGOS Classic-DB name lookup. New entities with no verified translation use marked descriptive translations; unresolved originals are identified explicitly. See `CraftVision/LOCALIZATION-CREDITS.txt`.

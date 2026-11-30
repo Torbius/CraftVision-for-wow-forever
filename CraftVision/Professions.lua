@@ -19,7 +19,7 @@ function P.List(all)
   if type(id)~="number" or id<=0 then return end
   local c=catalog[id]; if not c and not text(name) then return end
   local e=entries[id] or {id=id,skill=0,cap=0,learned=false,kind=P.Kind(id),secondary=c and c[6] or false}; entries[id]=e
-  e.name=text(name) or e.name or (c and c[ru and 1 or 2]); e.icon=icon and icon~=0 and icon~=134400 and icon~="" and icon or e.icon or (c and "Interface\\Icons\\"..c[3])
+  e.name=(ru and c and c[1]) or text(name) or e.name or (c and c[ru and 1 or 2]); e.icon=icon and icon~=0 and icon~=134400 and icon~="" and icon or e.icon or (c and "Interface\\Icons\\"..c[3])
   if learned and (not e.learned or ((num(rank) or 0)>0 and (e.source~="C_SkillInfo" or source=="C_SkillInfo"))) then e.learned=true; e.skill=num(rank) or 0; e.cap=num(cap) or 0; e.source=source end
   e.gathering=e.kind~="craft"
  end

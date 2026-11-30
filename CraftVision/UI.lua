@@ -170,7 +170,7 @@ local function getRows()
         UI.collapsed._initialized=true
     end
     for _,r in ipairs(all) do
-        local matches=q=="" or lower(r.name):find(q,1,true)
+        local matches=q=="" or lower(r.name):find(q,1,true) or (r.raw and lower(r.raw.nameEn or r.raw.name):find(q,1,true))
         if not matches then
             for _,cat in ipairs(F.RecipeCategoryPath(r,split)) do if lower(cat.name):find(q,1,true) then matches=true; break end end
         end
@@ -284,7 +284,7 @@ local function renderReagents(r,n)
         local need=m.qty*n; local miss=math.max(0,need-m.have)
         row.mat,row.count=m,n
         row.icon:SetTexture(F.call(C_Item and C_Item.GetItemIconByID,m.id) or F.call(GetItemIcon,m.id) or 134400)
-        local matName=F.ItemName(m.id); row.name:SetText(matName==("Предмет #"..m.id) and (m.name or matName) or matName); row.countText:SetText(m.have.." / "..need)
+        local matName=F.ItemName(m.id); row.name:SetText(matName==("Предмет #"..m.id) and F.Localization.Name("item",m.id,m.name) or matName); row.countText:SetText(m.have.." / "..need)
         row.countText:SetTextColor(unpack(miss>0 and WARN or GREEN))
         row.sub:SetText("1 шт.: "..price(m.price))
         local warning=""
@@ -431,7 +431,7 @@ function UI.RenderDetails(reset)
             end
             UI.copyText=table.concat(copy,"\n")
             if r.catalogOnly then lines[#lines+1]="|cffffb567"..F.Catalog.State(r)..". Стоимость ориентировочная; крафт недоступен без сверки и изучения.|r" end
-            if r.raw then lines[#lines+1]="Data by ForeverDB.net — https://foreverdb.net" end
+            if r.raw then lines[#lines+1]=F.Localization.Note; lines[#lines+1]=F.Localization.Credit end
             if not r.complete then lines[#lines+1]="|cffff9966Неполный состав реагентов.|r" end
             if r.approx then lines[#lines+1]="|cff9fa6ae~ Шанс приблизительный (по цвету).|r" end
             if not r.full then lines[#lines+1]="|cff9fa6aeЧасть порогов отсутствует. Для маршрута нужны точные границы.|r" end
@@ -545,7 +545,7 @@ function UI.Build()
     head:SetScript("OnDragStart",function() f:StartMoving() end)
     head:SetScript("OnDragStop",function() f:StopMovingOrSizing(); local a,_,b,x,y=f:GetPoint(1); F.db.pos={a,b,x,y} end)
     label(head,14,5,200,22,"CRAFTVISION",GOLD,true)
-    label(head,14,28,220,18,"ПРОФЕССИИ  /  0.6.1",DIM)
+    label(head,14,28,220,18,"ПРОФЕССИИ  /  0.6.2",DIM)
     UI.title=label(head,245,7,625,36,"",WHITE,true)
     UI.profSwitch=button(head,875,11,150,28,"Все профессии",function() if UI.screen=="recipes" and UI.operation~="craft" then UI.OpenGather(F.profID) else UI.ShowOverview() end end)
     button(head,W-44,10,30,30,"X",function() f:Hide() end)
@@ -593,7 +593,7 @@ function UI.Build()
             else UI.selected=self.recipe.id; UI.mode=self.recipe.catalogOnly and "sources" or "recipe" end
             UI.Render(true)
         end end)
-        b:SetScript("OnEnter",function(self) local r=self.recipe; if not r or r.header then return end; GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(r.name,1,.82,.4,true); GameTooltip:AddLine(F.Catalog.State(r).." / ID: "..r.id); if r.raw and #(r.raw.sameNameRecipes or {})>0 then GameTooltip:AddLine("В базе есть другие рецепты с таким названием.",.8,.8,.8,true) end; local req=F.Catalog.Required(r); if req then GameTooltip:AddLine("Требуемый навык: "..req) end; if r.raw and r.raw.speculation then GameTooltip:AddLine("Доступность в Forever не подтверждена",1,.7,.3,true) end; GameTooltip:Show() end)
+        b:SetScript("OnEnter",function(self) local r=self.recipe; if not r or r.header then return end; GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(r.name,1,.82,.4,true); GameTooltip:AddLine(F.Catalog.State(r).." / ID: "..r.id); if r.name:find(" *",1,true) then GameTooltip:AddLine(F.Localization.Note,.8,.8,.8,true); if r.raw and r.raw.nameEn then GameTooltip:AddLine("Оригинал: "..r.raw.nameEn,.8,.8,.8,true) end end; if r.raw and #(r.raw.sameNameRecipes or {})>0 then GameTooltip:AddLine("В базе есть другие рецепты с таким названием.",.8,.8,.8,true) end; local req=F.Catalog.Required(r); if req then GameTooltip:AddLine("Требуемый навык: "..req) end; if r.raw and r.raw.speculation then GameTooltip:AddLine("Доступность в Forever не подтверждена",1,.7,.3,true) end; GameTooltip:Show() end)
         b:SetScript("OnLeave",function() GameTooltip:Hide() end)
         b:EnableMouseWheel(true); b:SetScript("OnMouseWheel",function(_,d) UI.offset=UI.offset-d*3; UI.Render() end)
         UI.rows[i]=b
@@ -652,7 +652,7 @@ function UI.Build()
     button(body,552,611,72,26,"Раскрыть",function() for k in pairs(UI.collapsed) do if k~="_initialized" then UI.collapsed[k]=nil end end; UI.offset=0; UI.Render(true) end)
     UI.openRecipeButton=button(body,638,611,195,26,"Окно Blizzard",function() UI.OpenNative() end)
     button(body,841,611,223,26,"Скан аукциона",function() F.Auction.Start() end)
-    local credit=label(f,16,642,1048,22,"База: "..F.Catalog.Build().."  /  Data by ForeverDB.net — https://foreverdb.net",DIM,false,"CENTER")
+    local credit=label(f,16,642,1048,22,"База: "..F.Catalog.Build().."  /  Данные: ForeverDB.net — https://foreverdb.net",DIM,false,"CENTER")
     local creditBtn=CreateFrame("Button",nil,f); creditBtn:SetAllPoints(credit); creditBtn:SetScript("OnClick",function() local previous=UI.copyText; UI.copyText="https://foreverdb.net"; copyDialog(); UI.copyText=previous end)
     UI.BuildOverview(f)
     UI.BuildSecure()

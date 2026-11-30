@@ -43,6 +43,10 @@ function F.SignedMoney(v)
 end
 function F.ItemName(id)
     local n = call(C_Item and C_Item.GetItemNameByID,id) or call(C_Item and C_Item.GetItemInfo,id) or call(GetItemInfo,id)
+    if F.Localization then
+        local raw=F.Catalog and F.Catalog.ItemName(id)
+        if n or raw or (F.RussianNames and F.RussianNames.item[id]) then return F.Localization.Name("item",id,raw or n) end
+    end
     return n or ("Предмет #"..id)
 end
 function F.Bags(id)
@@ -319,6 +323,11 @@ function F.CategorySlots(rows)
 end
 function F.RecipeCategoryPath(r,split)
     local path=recipePath(r)
+    if F.Localization and F.Localization.Category then
+        local localized={}
+        for i,c in ipairs(path) do localized[i]={id=c.id,name=F.Localization.Category(c.name,c.id),order=c.order} end
+        path=localized
+    end
     if split and split[pathKey(path)] and r.slot and r.slotName then
         local p={}; for i,c in ipairs(path) do p[i]=c end
         p[#p+1]={id="slot:"..r.slot,name=r.slotName}; return p
