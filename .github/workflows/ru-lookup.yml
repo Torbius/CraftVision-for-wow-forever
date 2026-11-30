@@ -1,0 +1,72 @@
+name: Prepare Russian entity lookup
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ru-lookup.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ForeverDB-catalog
+          run-id: 46424521686
+          github-token: ${{ github.token }}
+          path: catalog
+      - name: Download pinned Classic localization source
+        run: |
+          set -e
+          mkdir translations
+          base=https://raw.githubusercontent.com/cmangos/classic-db/04bc47631b680b99cdfeee88488dafb5e871c207/locales/Russian
+          for table in creature quest item; do
+            curl --fail --silent --show-error --max-time 60 "$base/locales_$table.sql" -o "translations/$table.sql"
+          done
+      - name: Extract only referenced entity names
+        run: |
+          python3 - <<'PY'
+          import json,re,pathlib,collections
+          ids={k:set() for k in ('creature','quest','item')}
+          def walk(x):
+              if isinstance(x,list):
+                  for v in x: walk(v)
+              elif isinstance(x,dict):
+                  for k,v in x.items():
+                      if k in ('npcId','questId','itemId') and type(v)==int:
+                          ids[{'npcId':'creature','questId':'quest','itemId':'item'}[k]].add(v)
+                      walk(v)
+          for p in pathlib.Path('catalog').glob('*.json'):
+              walk(json.loads(p.read_text()))
+          # SQL files contain one INSERT per entity; choose the named column, not positional guesses.
+          result={}
+          token=re.compile(r"'(?:\\.|[^'\\])*'|NULL|-?\d+(?:\.\d+)?",re.I)
+          for kind,needed in ids.items():
+              out={}
+              for line in pathlib.Path('translations',kind+'.sql').read_text(encoding='utf-8-sig').splitlines():
+                  m=re.search(r'INSERT\s+INTO\s+`?locales_\w+`?\s*\(([^)]+)\)\s*VALUES\s*\((.*)\);',line,re.I)
+                  if not m: continue
+                  cols=[c.strip().strip('`').lower() for c in m[1].split(',')]
+                  vals=token.findall(m[2])
+                  if len(cols)!=len(vals): continue
+                  key='title_loc8' if kind=='quest' else 'name_loc8'
+                  if key not in cols or 'entry' not in cols: continue
+                  try: i=int(vals[cols.index('entry')])
+                  except ValueError: continue
+                  v=vals[cols.index(key)]
+                  if i not in needed or not v.startswith("'"): continue
+                  v=re.sub(r"\\(.)",lambda m: {'n':' ','r':' ','t':' '}.get(m[1],m[1]),v[1:-1])
+                  if re.search('[А-Яа-яЁё]',v): out[str(i)]=v
+              assert out, f'No {kind} translations parsed'
+              print(kind,len(out),'of',len(needed))
+              result[kind]=out
+          pathlib.Path('ru-lookup.json').write_text(json.dumps(result,ensure_ascii=False,indent=1),encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ru-lookup
+          path: ru-lookup.json
+          if-no-files-found: error
