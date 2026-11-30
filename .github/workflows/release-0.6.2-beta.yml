@@ -45,7 +45,19 @@ jobs:
                   line = line.strip()
                   if line and not line.startswith('#'):
                       assert 'CraftVision/' + line.replace(chr(92), '/') in names, line
-              assert z.getinfo('CraftVision/Data/ForeverDB.lua').file_size > 100000
+              professions = 'alchemy blacksmithing enchanting engineering leatherworking tailoring herbalism mining skinning cooking first-aid fishing'.split()
+              total = 0
+              for slug in professions:
+                  payload = z.read('CraftVision/Data/' + slug + '.lua')
+                  count = sum(line.startswith(b'p.recipes[') for line in payload.splitlines())
+                  assert count > 0, slug
+                  total += count
+              assert total == 2494, total
+              for slug in ('herbalism', 'mining', 'skinning', 'fishing'):
+                  assert z.getinfo('CraftVision/Data/gathering-' + slug + '.lua').file_size > 0
+              assert b'ForeverDB.net' in z.read('CraftVision/Data/DATA-CREDITS.txt')
+              assert z.getinfo('CraftVision/Data/GPL-3.0.txt').file_size > 10000
+              print('Verified recipe records:', total)
               print('Validated complete addon:', len(names), 'entries')
           p.rename('dist/CraftVision-v0.6.2-beta.zip')
           PY
