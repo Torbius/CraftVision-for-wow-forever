@@ -1,0 +1,84 @@
+name: Publish CraftVision 0.6.2 Beta
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-0.6.2-beta.yml']
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: release-0.6.2-beta
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download previously validated complete addon
+        uses: actions/download-artifact@v4
+        with:
+          name: CraftVision-v0.6.2-full
+          run-id: 46432127718
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify package and prepare release asset
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          p = Path('dist/CraftVision-v0.6.2.zip')
+          assert p.is_file() and p.stat().st_size > 100000
+          with ZipFile(p) as z:
+              assert z.testzip() is None
+              names = z.namelist()
+              assert all(n.startswith('CraftVision/') for n in names)
+              toc = z.read('CraftVision/CraftVision.toc').decode('utf-8')
+              assert '## Version: 0.6.2' in toc
+              for line in toc.splitlines():
+                  line = line.strip()
+                  if line and not line.startswith('#'):
+                      assert 'CraftVision/' + line.replace(chr(92), '/') in names, line
+              assert z.getinfo('CraftVision/Data/ForeverDB.lua').file_size > 100000
+              print('Validated complete addon:', len(names), 'entries')
+          p.rename('dist/CraftVision-v0.6.2-beta.zip')
+          PY
+      - name: Publish beta prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.6.2-beta >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite.'
+            exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          ## CraftVision 0.6.2 — Beta
+
+          A public test version of the profession manager for World of Warcraft: Forever.
+
+          ### Features
+          - Offline catalog of 2,494 recipe records across 12 professions, including unlearned recipes.
+          - Hierarchical categories, recipe acquisition sources, skill thresholds and crafting cost estimates.
+          - Improved Russian localization of the catalog and source panels.
+          - Auction price scanning and skill-up planning.
+
+          ### Installation
+          Download **CraftVision-v0.6.2-beta.zip**, extract it and place the CraftVision folder in the game's Interface/AddOns directory. Open with `/cv`. No API key is required.
+
+          ### Known limitations
+          This is a beta: in-game behavior, protected crafting actions, incomplete source information and some unofficial translations still require verification. Recipe counts include unconfirmed and special records. Please report bugs via Issues.
+
+          Data by [ForeverDB.net](https://foreverdb.net). Third-party data provenance and applicable notices are included in the addon and repository. See CREDITS.md for details.
+
+          ---
+          Русская версия: тестовый релиз. Скачайте готовый ZIP из Assets (не Source code), распакуйте папку CraftVision в Interface/AddOns и откройте аддон командой /cv. Возможны ошибки; сообщайте о них через Issues.
+          EOF
+          gh release create v0.6.2-beta dist/CraftVision-v0.6.2-beta.zip --target 5eef20167dcee05d27bda72947210767130003ad --title "CraftVision v0.6.2 Beta" --prerelease --notes-file release-notes.md
